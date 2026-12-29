@@ -35,6 +35,7 @@ app.add_middleware(
         "https://frontend-raw-co.vercel.app",
         "https://frontend-m2rwx53lc-raw-co.vercel.app",
         "https://frontend-gamma-lemon-60.vercel.app",
+        "https://ai-fact-verifier-agent-three.vercel.app",
         "http://localhost:5173",
     ],
     # Or use allow_origins=["*"] while testing for the hackathon
