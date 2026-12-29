@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: vericheck-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Set these securely in the Render Dashboard (never commit real values).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      # Comma-separated frontend origins allowed by CORS, e.g.:
+      # https://your-app.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: EXTRACT_MODEL
+        value: gemini-3.1-flash-lite
+      - key: CORRECT_MODEL
+        value: gemini-3.1-flash-lite
+      - key: DECISION_MODEL
+        value: gemini-decision-2
+      - key: MAX_CLAIMS
+        value: "20"
+      - key: CONCURRENCY_LIMIT
+        value: "8"
+      - key: EXTERNAL_TIMEOUT_SECONDS
+        value: "8"
+      - key: REVIEW_CONFIDENCE_THRESHOLD
+        value: "0.60"
+      - key: CACHE_DB_PATH
+        value: /app/data/cache.db

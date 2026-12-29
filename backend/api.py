@@ -7,32 +7,31 @@ import json
 from collections.abc import AsyncIterator
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
-from backend.cache import SQLiteCache
 from backend.config import get_settings
 from backend.gemini_client import GeminiConfigError
 from backend.pipeline import run_pipeline_stream
 from backend.schemas import DocumentInput, VerdictLabel
+from backend.store import create_store
 
 _MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB per uploaded document
 _MAX_UPLOAD_FILES = 5
 _ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf"}
+_DIST_DIR = (Path(__file__).resolve().parent.parent / "frontend" / "dist").resolve()
 
-app = FastAPI(title="PS01 Hallucination Detection & Fact Verification Agent", version="0.3.0")
+app = FastAPI(title="PS01 Hallucination Detection & Fact Verification Agent", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-    ],
+    allow_origins=list(get_settings().cors_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
@@ -45,9 +44,8 @@ class ReviewActionRequest(BaseModel):
     note: str = Field(default="", max_length=500)
 
 
-def _get_cache() -> SQLiteCache:
-    cfg = get_settings()
-    return SQLiteCache(cfg.cache_db_path, ttl_hours=cfg.cache_ttl_hours)
+def _get_store():
+    return create_store(get_settings())
 
 
 def _format_sse(event: str, data: dict) -> str:
@@ -74,6 +72,7 @@ def health() -> dict:
         "decision_model": cfg.decision_model,
         "gemini_configured": bool(cfg.gemini_api_key),
         "tavily_configured": bool(cfg.tavily_api_key),
+        "storage_backend": "firestore" if cfg.firestore_database_id else "sqlite",
         "max_claims": cfg.max_claims,
         "review_confidence_threshold": cfg.review_confidence_threshold,
     }
@@ -124,7 +123,7 @@ async def verify_stream(request: Request) -> StreamingResponse:
         raise HTTPException(status_code=400, detail="Input text cannot be empty.")
 
     cfg = get_settings()
-    cache = SQLiteCache(cfg.cache_db_path, ttl_hours=cfg.cache_ttl_hours)
+    store = create_store(cfg)
 
     async def _event_generator() -> AsyncIterator[str]:
         try:
@@ -132,7 +131,7 @@ async def verify_stream(request: Request) -> StreamingResponse:
                 text=text,
                 documents=documents,
                 settings=cfg,
-                cache=cache,
+                cache=store,
             ):
                 if await request.is_disconnected():
                     break
@@ -158,21 +157,21 @@ def list_review_queue(
     status: Literal["pending", "accepted", "overridden"] | None = Query(default=None),
 ) -> dict:
     """List escalated claims in the Human Review queue."""
-    cache = _get_cache()
-    items = cache.list_reviews(status=status)
+    store = _get_store()
+    items = store.list_reviews(status=status)
     return {"items": items, "count": len(items)}
 
 
 @app.post("/api/review/{item_id}")
 def act_on_review_item(item_id: str, body: ReviewActionRequest) -> dict:
-    """Accept or override a claim verdict in the persisted SQLite review queue."""
+    """Accept or override a claim verdict in the persisted review queue."""
     if body.action == "override" and body.reviewer_verdict is None:
         raise HTTPException(
             status_code=400,
             detail="reviewer_verdict is required when action is 'override'.",
         )
-    cache = _get_cache()
-    updated = cache.update_review(
+    store = _get_store()
+    updated = store.update_review(
         item_id=item_id,
         action=body.action,
         reviewer_verdict=body.reviewer_verdict,
@@ -181,3 +180,19 @@ def act_on_review_item(item_id: str, body: ReviewActionRequest) -> dict:
     if updated is None:
         raise HTTPException(status_code=404, detail=f"Review item '{item_id}' not found.")
     return {"item": updated}
+
+
+# Single-service Cloud Run support: serve built React SPA when frontend/dist exists.
+if _DIST_DIR.exists():
+    _assets_dir = _DIST_DIR / "assets"
+    if _assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found.")
+        candidate = (_DIST_DIR / full_path).resolve()
+        if full_path and candidate.is_file() and candidate.is_relative_to(_DIST_DIR):
+            return FileResponse(str(candidate))
+        return FileResponse(str(_DIST_DIR / "index.html"))

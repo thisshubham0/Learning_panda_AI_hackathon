@@ -23,6 +23,22 @@ def _float_env(name: str, default: float) -> float:
     return float(raw) if raw not in (None, "") else default
 
 
+_DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+)
+
+
+def _parse_cors_origins(raw: str | None) -> tuple[str, ...]:
+    """Parse comma-separated CORS origins, stripping whitespace and trailing slashes."""
+    if not raw or not raw.strip():
+        return _DEFAULT_CORS_ORIGINS
+    cleaned = [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+    return tuple(cleaned) if cleaned else _DEFAULT_CORS_ORIGINS
+
+
 @dataclass(frozen=True)
 class Settings:
     # API credentials (never log or expose these values)
@@ -44,9 +60,14 @@ class Settings:
     max_snippets_per_claim: int = _int_env("MAX_SNIPPETS_PER_CLAIM", 3)
     max_snippet_chars: int = _int_env("MAX_SNIPPET_CHARS", 500)
 
-    # SQLite cache
+    # CORS origins for hosted frontends (e.g. Vercel)
+    cors_origins: tuple[str, ...] = _parse_cors_origins(os.getenv("CORS_ORIGINS"))
+
+    # SQLite cache (local) / Firestore Enterprise (Cloud Run)
     cache_db_path: str = os.getenv("CACHE_DB_PATH", str(_PROJECT_ROOT / "cache.db")).strip()
     cache_ttl_hours: int = _int_env("CACHE_TTL_HOURS", 24)
+    firestore_project_id: str = os.getenv("FIRESTORE_PROJECT_ID", os.getenv("GOOGLE_CLOUD_PROJECT", "")).strip()
+    firestore_database_id: str = os.getenv("FIRESTORE_DATABASE_ID", "").strip()
 
     # Unit pricing (USD) verified from Dec 2026 official docs
     flash_lite_input_usd_per_1m: float = _float_env("FLASH_LITE_INPUT_USD_PER_1M", 0.25)
@@ -71,8 +92,11 @@ def get_settings() -> Settings:
         rewrite_support_threshold=_float_env("REWRITE_SUPPORT_THRESHOLD", 0.60),
         max_snippets_per_claim=_int_env("MAX_SNIPPETS_PER_CLAIM", 3),
         max_snippet_chars=_int_env("MAX_SNIPPET_CHARS", 500),
+        cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
         cache_db_path=os.getenv("CACHE_DB_PATH", str(_PROJECT_ROOT / "cache.db")).strip(),
         cache_ttl_hours=_int_env("CACHE_TTL_HOURS", 24),
+        firestore_project_id=os.getenv("FIRESTORE_PROJECT_ID", os.getenv("GOOGLE_CLOUD_PROJECT", "")).strip(),
+        firestore_database_id=os.getenv("FIRESTORE_DATABASE_ID", "").strip(),
         flash_lite_input_usd_per_1m=_float_env("FLASH_LITE_INPUT_USD_PER_1M", 0.25),
         flash_lite_output_usd_per_1m=_float_env("FLASH_LITE_OUTPUT_USD_PER_1M", 1.50),
         decision_input_usd_per_1m=_float_env("DECISION_INPUT_USD_PER_1M", 0.10),

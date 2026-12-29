@@ -1,5 +1,7 @@
 import type { HealthInfo, ReviewItem, VerdictLabel } from './types';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+
 export interface StreamCallbacks {
   onEvent: (event: string, data: Record<string, unknown>) => void;
   onError: (message: string) => void;
@@ -7,13 +9,13 @@ export interface StreamCallbacks {
 }
 
 export async function fetchHealth(): Promise<HealthInfo> {
-  const res = await fetch('/api/health');
+  const res = await fetch(`${API_BASE}/api/health`);
   if (!res.ok) throw new Error(`Health check failed (${res.status})`);
   return res.json();
 }
 
 export async function fetchReviewQueue(status?: 'pending' | 'accepted' | 'overridden'): Promise<ReviewItem[]> {
-  const url = status ? `/api/review?status=${encodeURIComponent(status)}` : '/api/review';
+  const url = status ? `${API_BASE}/api/review?status=${encodeURIComponent(status)}` : `${API_BASE}/api/review`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch review queue (${res.status})`);
   const body = await res.json();
@@ -26,7 +28,7 @@ export async function submitReviewAction(
   reviewerVerdict?: VerdictLabel,
   note = ''
 ): Promise<ReviewItem> {
-  const res = await fetch(`/api/review/${encodeURIComponent(itemId)}`, {
+  const res = await fetch(`${API_BASE}/api/review/${encodeURIComponent(itemId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -60,13 +62,13 @@ export async function streamVerification(
     for (const file of files) {
       form.append('files', file);
     }
-    response = await fetch('/api/verify/stream', {
+    response = await fetch(`${API_BASE}/api/verify/stream`, {
       method: 'POST',
       body: form,
       signal,
     });
   } else {
-    response = await fetch('/api/verify/stream', {
+    response = await fetch(`${API_BASE}/api/verify/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),

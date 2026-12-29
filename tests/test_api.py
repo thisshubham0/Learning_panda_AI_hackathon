@@ -118,3 +118,13 @@ def test_review_queue_list_accept_override_and_404(monkeypatch, tmp_path):
 
     # Missing ID -> 404
     assert client.post("/api/review/does-not-exist", json={"action": "accept"}).status_code == 404
+
+
+def test_cors_origins_parsing(monkeypatch):
+    from backend.config import get_settings
+
+    monkeypatch.setenv("CORS_ORIGINS", " https://vericheck.vercel.app/ , http://localhost:5173 ")
+    assert get_settings().cors_origins == ("https://vericheck.vercel.app", "http://localhost:5173")
+
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    assert "http://localhost:5173" in get_settings().cors_origins

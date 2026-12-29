@@ -11,6 +11,7 @@ from backend.cache import SQLiteCache
 from backend.config import Settings, get_settings
 from backend.cost import CostTracker
 from backend.gemini_client import GeminiClient
+from backend.store import create_store
 from backend.schemas import (
     ClaimResult,
     ContradictionResult,
@@ -69,7 +70,7 @@ async def run_pipeline_stream(
 ) -> AsyncIterator[PipelineEvent]:
     """Run all 6 stages and yield PipelineEvent objects as each step/claim finishes."""
     cfg = settings or get_settings()
-    store = cache or SQLiteCache(cfg.cache_db_path, ttl_hours=cfg.cache_ttl_hours)
+    store = cache or create_store(cfg)
     cost = CostTracker(cfg)
     llm = gemini or GeminiClient(cfg, cost)
     run_id = uuid.uuid4().hex[:12]

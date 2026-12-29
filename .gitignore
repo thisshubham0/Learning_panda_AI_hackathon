@@ -16,6 +16,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+vendor/
 .pytest_cache/
 *.egg-info/
 
@@ -26,6 +27,10 @@ frontend/dist/
 
 # Eval run outputs (keep curated dataset.jsonl tracked)
 eval/results/
+
+# Local Firebase / GCP config (not needed for Render + Vercel)
+firebase-applet-config.json
+.firebaserc
 
 # OS / editor
 .DS_Store
