@@ -1,2 +1,17 @@
+[project]
+name = "ai-fact-verifier-agent"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai>=3.2",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "httpx",
+    "pydantic>=2",
+    "python-dotenv",
+    "pypdf",
+]
+
 [tool.vercel]
 entrypoint = "backend.api:app"
