@@ -31,10 +31,16 @@ app = FastAPI(title="PS01 Hallucination Detection & Fact Verification Agent", ve
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(get_settings().cors_origins),
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_origins=[
+        "https://frontend-raw-co.vercel.app",
+        "https://frontend-m2rwx53lc-raw-co.vercel.app",
+        "https://frontend-gamma-lemon-60.vercel.app",
+        "http://localhost:5173",
+    ],
+    # Or use allow_origins=["*"] while testing for the hackathon
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
